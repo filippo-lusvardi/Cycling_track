@@ -1041,6 +1041,7 @@ function Climbs({
       )}
       <ElevationProfile
         distance={streams.distance}
+        time={streams.time}
         altitude={streams.altitude}
         climbs={climbs}
         highlight={hover}

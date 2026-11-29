@@ -22,7 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import type { UseLayout } from "@/hooks/use-layout";
 import { t } from "@/lib/i18n";
 import {
-  KIND_SCOPE,
+  kindScope,
   moveNumber,
   moveSection,
   setClosed,
@@ -333,7 +333,7 @@ export function LayoutEditor({
           {t("Done", "Fine")}
         </button>
       </div>
-      <p className="on-sky px-1 text-sm text-foreground/85">{KIND_SCOPE[kind]()}</p>
+      <p className="on-sky px-1 text-sm text-foreground/85">{kindScope(kind)}</p>
       <div className="rounded-xl border border-border bg-card p-1.5">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDrag}>
           <SortableContext items={ids} strategy={verticalListSortingStrategy}>

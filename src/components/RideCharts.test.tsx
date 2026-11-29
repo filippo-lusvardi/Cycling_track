@@ -118,3 +118,39 @@ describe("the numbers over a part of the ride", () => {
     expect(header().some((h) => h.includes("900"))).toBe(false);
   });
 });
+
+describe("distance or time along the charts", () => {
+  let root: Root;
+  let host: HTMLDivElement;
+  beforeEach(() => {
+    localStorage.clear();
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+  const choice = () =>
+    [...host.querySelectorAll<HTMLButtonElement>("button[role=radio]")].map((b) => [
+      b.textContent,
+      b.getAttribute("aria-checked"),
+    ]);
+
+  it("starts on distance and remembers time once chosen", async () => {
+    act(() => root.render(<RideCharts a={ride} streams={streams} />));
+    expect(choice()).toEqual([
+      ["Distance", "true"],
+      ["Time", "false"],
+    ]);
+    await act(async () =>
+      host.querySelectorAll<HTMLButtonElement>("button[role=radio]")[1]!.click(),
+    );
+    expect(choice()).toEqual([
+      ["Distance", "false"],
+      ["Time", "true"],
+    ]);
+    expect(JSON.parse(localStorage.getItem("cadence_chart_x")!)).toBe("sec");
+  });
+});

@@ -9,7 +9,14 @@ import { isSport } from "./sport";
 export type SportLayoutKind = "activity-ride" | "activity-run" | "activity-other";
 
 export type LayoutKind =
-  "recap-day" | "recap-week" | "recap-month" | "recap-long" | SportLayoutKind | `activity-${Kind}`;
+  | "recap-day"
+  | "recap-week"
+  | "recap-month"
+  | "recap-long"
+  | SportLayoutKind
+  | `activity-${Kind}`
+  /** An activity outside the named kinds (Rowing, AlpineSki…), arranged on its own by its intervals.icu type. */
+  | `activity-type-${string}`;
 
 export type NumberDef = { id: string; label: () => string; hidden?: boolean };
 
@@ -143,12 +150,33 @@ export const sportLayoutKind = (a: Pick<Activity, "type">): SportLayoutKind =>
       ? "activity-ride"
       : "activity-other";
 
-/** Each kind of activity (road, gravel, indoor, walk…) is arranged on its own. */
-export const activityLayoutKind = (a: Pick<Activity, "type"> & { trainer?: boolean }): LayoutKind =>
-  `activity-${activityKind(a)}`;
+/** Each kind of activity (road, gravel, indoor, walk…) is arranged on its own, and so is each type outside them. */
+export function activityLayoutKind(a: Pick<Activity, "type"> & { trainer?: boolean }): LayoutKind {
+  const kind = activityKind(a);
+  return kind === "other" && a.type ? `activity-type-${a.type}` : `activity-${kind}`;
+}
+
+/** An intervals.icu type, readable: "AlpineSki" → "Alpine ski". */
+export const typeLabel = (type: string): string =>
+  type
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/ (\w)/g, (_, c: string) => ` ${c.toLowerCase()}`);
 
 /** What a layout applies to, said plainly where it's edited. */
-export const KIND_SCOPE: Record<LayoutKind, () => string> = {
+export function kindScope(kind: LayoutKind): string {
+  if (kind.startsWith("activity-type-")) {
+    const label = typeLabel(kind.slice("activity-type-".length));
+    return t(
+      `This applies to all your ${label} activities.`,
+      `Questo vale per tutte le attività ${label}.`,
+    );
+  }
+  return KIND_SCOPE[kind as FixedLayoutKind]();
+}
+
+type FixedLayoutKind = Exclude<LayoutKind, `activity-type-${string}`>;
+
+const KIND_SCOPE: Record<FixedLayoutKind, () => string> = {
   "recap-day": () => t("This applies to every single day.", "Questo vale per ogni singolo giorno."),
   "recap-week": () =>
     t(
@@ -169,7 +197,7 @@ export const KIND_SCOPE: Record<LayoutKind, () => string> = {
     t("This applies to all your rides.", "Questo vale per tutte le uscite in bici."),
   "activity-run": () => t("This applies to all your runs.", "Questo vale per tutte le corse."),
   "activity-other": () =>
-    t("This applies to your other sports.", "Questo vale per le attività degli altri sport."),
+    t("This applies to activities with no type.", "Questo vale per le attività senza un tipo."),
   "activity-road": () =>
     t("This applies to all your road rides.", "Questo vale per tutte le uscite su strada."),
   "activity-gravel": () =>

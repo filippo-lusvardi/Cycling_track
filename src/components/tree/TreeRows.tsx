@@ -602,8 +602,8 @@ export function branchCurve(b: TreeBranch, cx: number, trunk: number, y0: number
 
 /** The monkey's size on a ride's branch; it hangs into the row below (`Slice`'s `spill`). */
 const MONKEY_SCALE = 1.2;
-/** On a week's twig there is less wood to hang from. */
-const TWIG_MONKEY_SCALE = 0.75;
+/** Bigger on a week's twig, or the old wood of the bough dwarfs it. */
+const TWIG_MONKEY_SCALE = 1.9;
 
 export const BRANCH_LEAVES_FROM = 0.4;
 export const BRANCH_LEAF = 4.2;
@@ -1153,7 +1153,8 @@ function Bough({
         const along = 0.3 + (0.65 * (j + 0.5)) / n;
         const [bx, by] = [x0 + side * reach * along, y0 - 3 * along];
         const up = j % 2 === 0;
-        const len = (up ? 22 : 11) * (0.45 + 0.55 * t.length);
+        // A monkey's twig is always a long one, so there is wood enough to hang it from.
+        const len = (up || t.monkey ? 22 : 11) * (0.45 + 0.55 * t.length);
         // A monkey's twig bows under it: out and up, then down to the tip it hangs from.
         const [tx, ty] = t.monkey
           ? [bx + side * len * 0.75, by - len * 0.15]

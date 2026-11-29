@@ -11,14 +11,18 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { ChartXSwitch } from "@/components/ChartXSwitch";
+import { useChartX } from "@/hooks/use-chart-x";
 import { useXZoom, ZOOM_AREA } from "@/hooks/use-x-zoom";
 import { wbal } from "@/lib/analysis";
+import { timeTick, timeTicks, type ChartX } from "@/lib/chart-x";
 import type { ActivityDetail, RideStreams } from "@/lib/intervals";
 import { gapStreams } from "@/lib/gap";
 import { formatPace, stepsPerMinute } from "@/lib/pace";
 import { hrAxis, rideSeries, stretchStats, type SeriesPoint } from "@/lib/ride-series";
 import { isSport } from "@/lib/sport";
 import { t } from "@/lib/i18n";
+import { formatClock } from "@/lib/training";
 import { cn } from "@/lib/utils";
 
 type Metric = {
@@ -48,7 +52,8 @@ const avgOf = (xs: (number | null)[]) => {
 };
 
 /**
- * Speed, power, heart rate and cadence along the ride, stacked on one distance axis; hovering one shows the same spot on all.
+ * Speed, power, heart rate and cadence along the ride, stacked on one axis, distance or elapsed time (one switch for all,
+ * shared with the elevation profile); hovering one shows the same spot on all.
  * With a `work` selected, the charts zoom to that stretch and the averages are the work's own.
  * They also zoom along distance together (drag, or pinch on a phone), and heart rate's y axis fits what's shown; the others keep their start.
  * Zoomed in, the averages and tops in the headers are those of the stretch shown, worked out from the full samples.
@@ -128,8 +133,19 @@ export function RideCharts({
     () => (domain ? stretchStats({ ...streams, cadence }, domain[0], domain[1]) : null),
     [domain, streams, cadence],
   );
+  const [x, setX] = useChartX();
+  // The same stretch in the axis' own unit; the work's ends come from its points on a time axis.
+  const xDomain = useMemo<[number, number] | null>(
+    () =>
+      !domain
+        ? null
+        : x === "km"
+          ? domain
+          : [(zoom.zoomed ? shown : data)[0]!.sec, (zoom.zoomed ? shown : data).at(-1)!.sec],
+    [domain, x, zoom.zoomed, shown, data],
+  );
   const sel = zoom.selection
-    ? ([shown[zoom.selection[0]]!.km, shown[zoom.selection[1]]!.km] as [number, number])
+    ? ([shown[zoom.selection[0]]![x], shown[zoom.selection[1]]![x]] as [number, number])
     : null;
   const metrics = useMemo(
     () =>
@@ -240,27 +256,32 @@ export function RideCharts({
     );
   return (
     <>
-      {onChoose && (
-        <div className="-mx-1 mb-3 flex flex-wrap gap-1">
-          {inOrder.map((m) => {
-            const on = !isHidden(m.key);
-            return (
-              <button
-                key={m.key}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onChoose(m.key, on)}
-                className={cn(
-                  "min-h-8 rounded-full px-3 text-xs",
-                  on ? "bg-secondary text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div className="mb-3 flex items-start justify-between gap-2">
+        {onChoose ? (
+          <div className="-mx-1 flex flex-wrap gap-1">
+            {inOrder.map((m) => {
+              const on = !isHidden(m.key);
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onChoose(m.key, on)}
+                  className={cn(
+                    "min-h-8 rounded-full px-3 text-xs",
+                    on ? "bg-secondary text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <span />
+        )}
+        <ChartXSwitch value={x} onChange={setX} />
+      </div>
       {shownMetrics.length > 0 && (
         <div className="space-y-4 select-none md:cursor-crosshair" {...zoom.wrapper}>
           {shownMetrics.map((m, i) => (
@@ -274,7 +295,7 @@ export function RideCharts({
                 <span className="stat-num text-muted-foreground">
                   {at ? (
                     <>
-                      {at.km.toFixed(1)} km ·{" "}
+                      {x === "km" ? `${at.km.toFixed(1)} km` : formatClock(at.sec)} ·{" "}
                       <span className="font-semibold" style={{ color: m.color }}>
                         {m.format && at[m.key] != null
                           ? m.format(at[m.key]!)
@@ -294,7 +315,8 @@ export function RideCharts({
                 data={shown}
                 m={m}
                 xAxis={i === shownMetrics.length - 1}
-                domain={domain}
+                x={x}
+                domain={xDomain}
                 fit={zoom.zoomed}
                 selection={sel}
                 handlers={handlers}
@@ -330,6 +352,7 @@ const Chart = memo(function Chart({
   data,
   m,
   xAxis,
+  x,
   domain,
   fit,
   selection,
@@ -338,10 +361,13 @@ const Chart = memo(function Chart({
   data: SeriesPoint[];
   m: Metric;
   xAxis: boolean;
+  /** Distance or time along the bottom. */
+  x: ChartX;
+  /** Shown stretch, in the axis' unit (km or seconds). */
   domain: [number, number] | null;
   /** Zoomed in: a metric with its own `yAxis` fits the data shown. */
   fit: boolean;
-  /** The stretch (km) being dragged to zoom. */
+  /** The stretch being dragged to zoom, in the axis' unit. */
   selection: [number, number] | null;
   handlers: Pick<
     React.ComponentProps<typeof AreaChart>,
@@ -360,12 +386,20 @@ const Chart = memo(function Chart({
         >
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis
-            dataKey="km"
+            dataKey={x}
             type="number"
             domain={domain ?? [0, "dataMax"]}
             allowDataOverflow
             hide={!xAxis}
-            tickFormatter={(v: number) => (domain ? `${v.toFixed(1)} km` : `${Math.round(v)} km`)}
+            {...(x === "sec"
+              ? {
+                  ticks: timeTicks(domain?.[0] ?? 0, domain?.[1] ?? data.at(-1)?.sec ?? 0),
+                  tickFormatter: timeTick,
+                }
+              : {
+                  tickFormatter: (v: number) =>
+                    domain ? `${v.toFixed(1)} km` : `${Math.round(v)} km`,
+                })}
             stroke="var(--muted-foreground)"
             fontSize={11}
             minTickGap={30}

@@ -14,6 +14,8 @@ type Streams = {
 
 export type SeriesPoint = {
   km: number;
+  /** Seconds since the start, stops included: where the point sits on a time axis. */
+  sec: number;
   speed: number | null;
   watts: number | null;
   hr: number | null;
@@ -51,6 +53,7 @@ export function rideSeries(s: Streams, points = 500): SeriesPoint[] {
     const dd = s.distance[j]! - s.distance[i]!;
     out.push({
       km: (s.distance[i]! + dd / 2) / 1000,
+      sec: s.time[i]! - s.time[0]! + dt / 2,
       speed: dt > 0 ? (dd / dt) * 3.6 : null,
       watts: mean(s.watts.slice(i, j)),
       hr: mean(s.heartrate.slice(i, j)),

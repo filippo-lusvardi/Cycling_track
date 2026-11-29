@@ -13,7 +13,7 @@ import {
   setHidden,
   setNumberHidden,
   activityLayoutKind,
-  KIND_SCOPE,
+  kindScope,
   sportLayoutKind,
   type SectionDef,
 } from "./layouts";
@@ -100,7 +100,16 @@ describe("kinds", () => {
     expect(sportLayoutKind({ type: "Run" })).toBe("activity-run");
     expect(sportLayoutKind({ type: "Swim" })).toBe("activity-other");
     for (const kind of Object.keys(KINDS))
-      expect(KIND_SCOPE[`activity-${kind}` as keyof typeof KIND_SCOPE]).toBeDefined();
+      expect(kindScope(`activity-${kind}` as `activity-${keyof typeof KINDS}`)).toBeTruthy();
+  });
+
+  it("gives each type outside the named kinds a page of its own", () => {
+    expect(activityLayoutKind({ type: "Rowing" })).toBe("activity-type-Rowing");
+    expect(activityLayoutKind({ type: "AlpineSki" })).toBe("activity-type-AlpineSki");
+    expect(activityLayoutKind({ type: null })).toBe("activity-other");
+    expect(activityLayoutKind({ type: "Yoga" })).toBe("activity-gym");
+    expect(sportLayoutKind({ type: "Rowing" })).toBe("activity-other");
+    expect(kindScope("activity-type-AlpineSki")).toContain("Alpine ski");
   });
 
   it("offers weeks only where they mean something", () => {
