@@ -583,13 +583,10 @@ export type PowerCurve = {
 /** Which rides a power curve is read from: indoors means a home trainer or a virtual ride. */
 export type CurveWhere = "all" | "outdoor" | "indoor";
 
-// intervals.icu's own activity filters, as its power curve page sends them.
+// intervals.icu's indoor filter: a string, "indoor" or "outdoor" (true/false and lists are refused with a 422).
 const CURVE_FILTERS: Record<Exclude<CurveWhere, "all">, unknown[]> = {
-  outdoor: [
-    { field_id: "trainer", value: [false] },
-    { field_id: "type", value: ["Ride", "GravelRide", "MountainBikeRide", "EBikeRide"] },
-  ],
-  indoor: [{ field_id: "trainer", value: [true] }],
+  outdoor: [{ field_id: "indoor", value: "outdoor" }],
+  indoor: [{ field_id: "indoor", value: "indoor" }],
 };
 
 async function readCurves(
