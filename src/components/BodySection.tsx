@@ -67,6 +67,14 @@ export function BodySection({ only }: { only?: "weight" | "fat" | undefined } = 
     () => data.filter((w) => w.bodyFat != null).map((w) => ({ date: w.id, bodyFat: w.bodyFat! })),
     [data],
   );
+  // Lean mass is not logged: weight × (1 − body fat), on days that have both.
+  const leanSeries = useMemo(
+    () =>
+      weights
+        .filter((w) => w.bodyFat != null)
+        .map((w) => ({ date: w.date, lean: +(w.weight * (1 - w.bodyFat! / 100)).toFixed(2) })),
+    [weights],
+  );
   const latest = weights.at(-1);
   const monthAgo = weights.find((w) => w.date >= isoDate(new Date(Date.now() - 30 * 86400000)));
   const delta = latest && monthAgo ? latest.weight - monthAgo.weight : null;
@@ -157,6 +165,17 @@ export function BodySection({ only }: { only?: "weight" | "fat" | undefined } = 
               trend
             />
           </Panel>
+          {leanSeries.length > 0 && (
+            <Panel title={t("Lean mass", "Massa magra")}>
+              <TrendChart
+                data={leanSeries}
+                dataKey="lean"
+                name={t("Lean mass", "Massa magra")}
+                color="var(--fitness)"
+                trend
+              />
+            </Panel>
+          )}
         </div>
         <div ref={formRef} className="scroll-mt-4 space-y-6">
           <LogForm data={data} date={date} setDate={setDate} />

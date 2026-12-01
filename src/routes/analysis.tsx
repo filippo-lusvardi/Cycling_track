@@ -44,6 +44,7 @@ import {
   streamsQuery,
   wellnessQuery,
 } from "@/lib/queries";
+import type { CurveWhere } from "@/lib/intervals";
 import { addDays, formatClock, isoDate } from "@/lib/training";
 import { cn } from "@/lib/utils";
 import { format, t } from "@/lib/i18n";
@@ -237,7 +238,8 @@ function PlotPage({ plot, sport }: { plot: Plot; sport: MainSport }) {
 }
 
 function PowerSection() {
-  const { data: curves, isLoading } = useQuery(powerCurvesQuery());
+  const [where, setWhere] = useState<CurveWhere>("all");
+  const { data: curves, isLoading } = useQuery(powerCurvesQuery(where));
   const { data: acts } = useQuery(activitiesQuery(42));
   const rides = useMemo(
     () => (acts ?? []).filter((a) => isSport(a, "ride") && a.icu_average_watts != null),
@@ -318,23 +320,26 @@ function PowerSection() {
       <Panel
         title={t("Power duration curve", "Curva potenza-durata")}
         action={
-          rides.length > 0 && (
-            <select
-              aria-label={t("Compare ride", "Confronta uscita")}
-              value={ride?.id ?? ""}
-              onChange={(e) => setRideId(e.target.value || null)}
-              className="h-8 max-w-[11rem] rounded-md border border-input bg-transparent px-2 text-xs"
-            >
-              <option value="" className="bg-popover">
-                {t("Compare a ride…", "Confronta un'uscita…")}
-              </option>
-              {rides.map((r) => (
-                <option key={r.id} value={r.id} className="bg-popover">
-                  {format(parseISO(r.start_date_local), "d MMM")} · {r.name}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <CurveWhereSwitch value={where} onChange={setWhere} />
+            {rides.length > 0 && (
+              <select
+                aria-label={t("Compare ride", "Confronta uscita")}
+                value={ride?.id ?? ""}
+                onChange={(e) => setRideId(e.target.value || null)}
+                className="h-8 max-w-[11rem] rounded-md border border-input bg-transparent px-2 text-xs"
+              >
+                <option value="" className="bg-popover">
+                  {t("Compare a ride…", "Confronta un'uscita…")}
                 </option>
-              ))}
-            </select>
-          )
+                {rides.map((r) => (
+                  <option key={r.id} value={r.id} className="bg-popover">
+                    {format(parseISO(r.start_date_local), "d MMM")} · {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         }
       >
         {isLoading ? (
@@ -827,5 +832,43 @@ function ZonesSection() {
         </div>
       )}
     </Panel>
+  );
+}
+
+/** All rides, or only those outside or only those on a trainer. */
+function CurveWhereSwitch({
+  value,
+  onChange,
+}: {
+  value: CurveWhere;
+  onChange: (v: CurveWhere) => void;
+}) {
+  const options: { key: CurveWhere; label: string }[] = [
+    { key: "all", label: t("All", "Tutte") },
+    { key: "outdoor", label: t("Outdoor", "Fuori") },
+    { key: "indoor", label: t("Indoor", "Rulli") },
+  ];
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t("Rides", "Uscite")}
+      className="inline-flex shrink-0 gap-0.5 rounded-full bg-secondary p-0.5"
+    >
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          role="radio"
+          aria-checked={value === o.key}
+          onClick={() => onChange(o.key)}
+          className={cn(
+            "min-h-7 rounded-full px-3 text-xs",
+            value === o.key ? "bg-background text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }

@@ -50,6 +50,7 @@ import {
   type ThresholdPatch,
   type PlannedEvent,
   type WorkoutEntry,
+  type CurveWhere,
   type PowerCurve,
   type RaceEntry,
   freeRideSchema,
@@ -491,8 +492,11 @@ export async function downloadRideTrack(r: RideRef): Promise<Track | null> {
 
 // --- Power curves and fitness ---
 
-export async function getPowerCurves(): Promise<PowerCurve[]> {
-  const rides = (await allRides()).filter((a) => isSport(a, "ride"));
+export async function getPowerCurves(where: CurveWhere = "all"): Promise<PowerCurve[]> {
+  const rides = (await allRides()).filter(
+    (a) =>
+      isSport(a, "ride") && (where === "all" || isOutdoorActivity(a) === (where === "outdoor")),
+  );
   const today = isoDate(new Date());
   const curve = (days: number) => {
     const since = addDays(today, -days);

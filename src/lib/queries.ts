@@ -16,7 +16,7 @@ import {
   getStreams,
   getWellness,
 } from "./source";
-import type { Range } from "./intervals";
+import type { CurveWhere, Range } from "./intervals";
 import { getDurability, getDurabilityRides } from "./durability-data";
 import { getRunData } from "./run-data";
 import type { MainSport } from "./sport";
@@ -156,11 +156,11 @@ export const streamsQuery = (id: string) =>
     staleTime: Infinity,
   });
 
-export const powerCurvesQuery = () =>
+export const powerCurvesQuery = (where: CurveWhere = "all") =>
   queryOptions({
     // Versioned: the offline cache keeps results across releases, and this one has gained the all-time curve.
-    queryKey: ["power-curves", 2],
-    queryFn: () => getPowerCurves(),
+    queryKey: ["power-curves", 2, where],
+    queryFn: () => getPowerCurves(where),
     staleTime: 30 * 60_000,
   });
 

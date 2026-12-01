@@ -580,13 +580,28 @@ export type PowerCurve = {
   capped?: number;
 };
 
+/** Which rides a power curve is read from: indoors means a home trainer or a virtual ride. */
+export type CurveWhere = "all" | "outdoor" | "indoor";
+
+// intervals.icu's own activity filters, as its power curve page sends them.
+const CURVE_FILTERS: Record<Exclude<CurveWhere, "all">, unknown[]> = {
+  outdoor: [
+    { field_id: "trainer", value: [false] },
+    { field_id: "type", value: ["Ride", "GravelRide", "MountainBikeRide", "EBikeRide"] },
+  ],
+  indoor: [{ field_id: "trainer", value: [true] }],
+};
+
 async function readCurves(
   path: "power-curves" | "hr-curves",
   curves: string,
   type: "Ride" | "Run",
+  where: CurveWhere = "all",
 ) {
+  const filters =
+    where === "all" ? "" : `&filters=${encodeURIComponent(JSON.stringify(CURVE_FILTERS[where]))}`;
   const r = await icu<{ list: Record<string, unknown>[] }>(
-    `/athlete/0/${path}.json?curves=${curves}&type=${type}`,
+    `/athlete/0/${path}.json?curves=${curves}&type=${type}${filters}`,
   );
   return r.list.map((c) => ({
     id: String(c["id"]),
@@ -601,10 +616,11 @@ async function readCurves(
   })) as PowerCurve[];
 }
 
-const powerCurves = (curves: string) => readCurves("power-curves", curves, "Ride");
+const powerCurves = (curves: string, where: CurveWhere = "all") =>
+  readCurves("power-curves", curves, "Ride", where);
 const curveType = (sport: "ride" | "run") => (sport === "run" ? "Run" : "Ride");
 
-export const getPowerCurves = () => powerCurves("42d,1y,all");
+export const getPowerCurves = (where: CurveWhere = "all") => powerCurves("42d,1y,all", where);
 
 /** The highest heart rate held for each length, in the same stretches as the power curves. */
 export const getHrCurves = (sport: "ride" | "run" = "ride") =>
